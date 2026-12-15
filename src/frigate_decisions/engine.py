@@ -304,7 +304,9 @@ class Engine:
         qset = self.q.question_sets[set_name]
         values = {"time": datetime.now().strftime("%A %H:%M"), **values}
         result: dict[str, Any] = {"id": uuid.uuid4().hex[:12], "source": source, "camera": camera,
-                                  "set": set_name, **(extra or {})}
+                                  "set": set_name, "provider": self.s.decisions_provider,
+                                  "model": getattr(self.decisions, "model", None) or self.s.decision_model,
+                                  **(extra or {})}
         started = time.monotonic()
         try:
             media = self._media_for(qset, camera, event_id, image_url)

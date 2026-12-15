@@ -29,7 +29,7 @@ def _env(name: str, default: str | None = None, required: bool = False) -> str |
 
 
 PROVIDER_NAMES = ("gemini", "openai", "systemone")
-DEFAULT_MODELS = {"gemini": "gemini-decision-1", "openai": "gpt-6-luna", "systemone": "jev-latest"}
+DEFAULT_MODELS = {"gemini": "gemini-decision-2", "openai": "gpt-6-luna", "systemone": "jev-latest"}
 
 
 @dataclass

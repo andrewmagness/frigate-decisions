@@ -145,7 +145,7 @@ def test_errors_raise(cls):
 # ------------------------------------------------------- factory / config
 def test_make_provider_defaults_and_overrides():
     p = make_provider(Settings(decisions_api_key="k"))
-    assert isinstance(p, GeminiProvider) and p.model == "gemini-decision-1"
+    assert isinstance(p, GeminiProvider) and p.model == "gemini-decision-2"
     assert p.url.endswith("/v1beta/decisions")
     p = make_provider(Settings(decisions_api_key="k", decisions_provider="openai"))
     assert isinstance(p, OpenAIProvider) and p.model == "gpt-6-luna"

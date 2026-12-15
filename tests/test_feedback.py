@@ -57,11 +57,26 @@ def test_report_joins_last_vote(tmp_path, capsys):
     eng.handle_feedback({"id": up["id"], "vote": "up"})      # changed mind: last vote wins
     eng.handle_feedback({"id": down["id"], "vote": "down"})
     events = load(tmp_path)
-    s = summarise(events)["front_door/arrival"]
+    s = summarise(events)["front_door/arrival [gemini-decision-2]"]
     assert s["runs"] == 3 and s["votes"] == {"up": 1, "down": 1, "none": 1}
     assert s["questions"]["real_person"]["up"]["mean"] == 0.9
     assert s["questions"]["who"]["down"] == {"resident": 1}
     assert [d["id"] for d in s["down_voted"]] == [down["id"]]
     assert report_main([str(tmp_path)]) == 0
     out = capsys.readouterr().out
-    assert "front_door/arrival: 3 runs" in out and "👎" in out
+    assert "front_door/arrival [gemini-decision-2]: 3 runs" in out and "👎" in out
+
+
+def test_report_splits_runs_by_model(tmp_path):
+    eng, _ = make_engine(tmp_path)
+    new = eng.handle_review(review(rid="1"))[0]
+    assert new["model"] == "gemini-decision-2" and new["provider"] == "gemini"
+    # a run recorded by an older version, before the model was logged
+    legacy = {k: v for k, v in new.items() if k not in {"model", "provider"}}
+    legacy["id"] = "legacy000001"
+    with open(tmp_path / "events.jsonl", "a") as f:
+        f.write(json.dumps(legacy) + "\n")
+    s = summarise(load(tmp_path))
+    assert set(s) == {"front_door/arrival [gemini-decision-2]", "front_door/arrival [model unknown]"}
+    assert [e["id"] for e in load(tmp_path, model="gemini-decision-2")] == [new["id"]]
+    assert [e["id"] for e in load(tmp_path, model="model unknown")] == ["legacy000001"]

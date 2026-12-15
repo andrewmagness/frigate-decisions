@@ -4,7 +4,7 @@ A small sidecar that asks a **decisions API** typed questions about [Frigate](ht
 It publishes the calibrated answers to MQTT, and they show up in Home Assistant as sensors.
 
 Supported decisions APIs:
-- Google Gemini Decisions (`gemini-decision-1`, the default)
+- Google Gemini Decisions (`gemini-decision-2`, the default; `gemini-decision-1` still works)
 - OpenAI Decisions (`gpt-6-luna`)
 - TypeSafe Jev
 - OpenRouter's decisions endpoint, which routes to more decision models (see [Providers](#providers))
@@ -72,7 +72,7 @@ The result arrives on `frigate/decisions/events` with the same `request_id`.
 ### Event message
 
 ```json
-{"source": "review", "camera": "front_door", "set": "arrival", "review_id": "...",
+{"source": "review", "camera": "front_door", "set": "arrival", "provider": "gemini", "model": "gemini-decision-2", "review_id": "...",
  "severity": "alert", "labels": ["person"], "sub_labels": [], "zones": ["porch"],
  "answers": {"real_person": {"type": "noul", "value": 0.98, "confidence": 0.98},
              "who": {"type": "choice", "value": "delivery", "confidence": 0.91, "probabilities": {}},
@@ -90,7 +90,7 @@ switch providers.
 
 | `DECISIONS_PROVIDER` | Service | Default model | Media | Limits checked at startup |
 |---|---|---|---|---|
-| `gemini` (default) | Google Gemini Decisions, `POST /v1beta/decisions` | `gemini-decision-1` | image, video clip, audio, PDF | 1,000 questions; 255 score levels |
+| `gemini` (default) | Google Gemini Decisions, `POST /v1beta/decisions` | `gemini-decision-2` | image, video clip, audio, PDF | 1,000 questions; 255 score levels |
 | `openai` | OpenAI Decisions, `POST /v1/decisions` | `gpt-6-luna` | images | 400 questions; 10 score levels |
 | `systemone` | TypeSafe Jev, `POST /v1/systemone`, and compatible gateways | `jev-latest` | images (model-dependent) | 10 score levels |
 
@@ -105,7 +105,24 @@ DECISION_MODEL=typesafe/jev-1.14
 ```
 
 Notes:
-- **Re-tune thresholds when you switch providers.** Calibration differs between models, and a `0.8` from one doesn't mean the same as a `0.8` from another.
+- **Re-tune thresholds when you switch providers or models.** Calibration differs between models, and a `0.8` from one doesn't mean the same as a `0.8` from another.
+
+### Moving from `gemini-decision-1` to `gemini-decision-2`
+
+`gemini-decision-2` is the default from this version on. The request and response formats are the same, so question sets,
+sensors and MQTT topics don't change. What changes is calibration:
+
+- **`noul` uses the full 0–1 range.** Decision 1 kept values between 0.01 and 0.99, but Decision 2 can return 0.004 or 0.997.
+  If a template compares against `0.99` or `0.01`, or treats those as "certain", it now fires more or less often.
+  `noul` confidence can now reach 1.0.
+- **`score` confidence was recalibrated.** In Decision 1 it was the top level's probability. In Decision 2 it reflects how
+  tightly the probabilities cluster around the score: it is high when they sit on one level or neighbouring levels, and
+  low when they split between distant levels. Re-check rules such as `concern.confidence > 0.6`.
+- `choice` answers behave the same way.
+
+To stay on Decision 1 while you re-tune, set `DECISION_MODEL=gemini-decision-1`. Every event now records its `provider`
+and `model`. The report keeps each model's runs separate, and `--model gemini-decision-2` limits it to one model, so
+your Decision 1 votes don't skew the new thresholds.
 - Only the `gemini` provider has been run against the live API so far. The `openai` and `systemone` adapters are tested against the documented request and response formats. If you use them, issue reports and fixes are welcome.
 - Anthropic has no native decisions API. This project does not fake one by prompting a chat model, because those probabilities wouldn't be calibrated.
 
@@ -125,10 +142,10 @@ Votes arrive on `frigate/decisions/feedback`:
 The last vote for an event wins, so people can change their mind. Then run:
 
 ```bash
-docker exec frigate-decisions frigate-decisions-report --since 2026-11-01
+docker exec frigate-decisions frigate-decisions-report --since 2026-11-01 --model gemini-decision-2
 ```
 
-For each camera and question set, the report shows:
+For each camera, question set and model, the report shows:
 - the number of 👍, 👎 and unrated runs;
 - how each answer differs between 👍 and 👎 runs: mean, minimum and maximum for yes/no and score questions, counts for choice questions;
 - every 👎 run in full, so you can pick thresholds from your own footage.

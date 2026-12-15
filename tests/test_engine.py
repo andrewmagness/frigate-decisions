@@ -209,7 +209,7 @@ def test_client_request_shape_and_retry():
     req = seen[-1]
     assert req.url.path == "/v1beta/decisions" and req.headers["x-goog-api-key"] == "secret"
     body = json.loads(req.content)
-    assert body["model"] == "gemini-decision-1" and "q" in body["questions"]
+    assert body["model"] == "gemini-decision-2" and "q" in body["questions"]
 
 
 def test_client_raises_on_400():
