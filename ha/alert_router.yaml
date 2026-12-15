@@ -21,6 +21,7 @@ actions:
       who: "{{ a.who.value }}"
   - choose:
       - alias: Critical (trying doors / looking in windows)
+        # Score confidence means different things in gemini-decision-1 and -2: re-tune 0.6 from your feedback report.
         conditions: "{{ real > 0.8 and concern >= 3.5 and a.concern.confidence | float(0) > 0.6 }}"
         sequence:
           - action: notify.mobile_app_YOUR_PHONE

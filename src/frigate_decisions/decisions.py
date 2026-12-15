@@ -7,7 +7,7 @@ Internally everything uses the Gemini Decisions shape:
   * answers:       {key: {"type", "value", "confidence", "probabilities"?, "legend"?}}
 
 Providers translate to and from their own wire format:
-  * GeminiProvider     POST {base}/v1beta/decisions          (gemini-decision-1)
+  * GeminiProvider     POST {base}/v1beta/decisions          (gemini-decision-2, gemini-decision-1)
   * OpenAIProvider     POST {base}/v1/decisions              (gpt-6-luna)
   * SystemOneProvider  POST {base}/v1/systemone              (TypeSafe Jev), or any
                        compatible gateway such as OpenRouter's /api/alpha/decisions
@@ -142,7 +142,7 @@ class GeminiProvider(_HTTPProvider):
     name = "gemini"
 
     def __init__(self, api_key: str, base_url: str = "https://generativelanguage.googleapis.com",
-                 model: str = "gemini-decision-1", auth_header: str = "x-goog-api-key",
+                 model: str = "gemini-decision-2", auth_header: str = "x-goog-api-key",
                  timeout: float = 60.0, max_attempts: int = 3, http: httpx.Client | None = None,
                  path: str = "/v1beta/decisions"):
         super().__init__(api_key, base_url, path, model, {auth_header: api_key}, timeout, max_attempts, http)

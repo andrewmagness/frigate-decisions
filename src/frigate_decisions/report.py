@@ -1,10 +1,15 @@
 """Summarise recorded decisions against 👍/👎 feedback.
 
-    frigate-decisions-report [DATA_DIR] [--since YYYY-MM-DD] [--json]
+    frigate-decisions-report [DATA_DIR] [--since YYYY-MM-DD] [--model NAME] [--json]
 
-For every camera + question set it shows how many runs were voted up/down, and for
+For every camera + question set + model it shows how many runs were voted up/down, and for
 each question how the answers differ between 👍 and 👎 runs - the input for picking
 thresholds. Down-voted runs are listed individually so they can be inspected.
+
+Runs are split by model because calibration differs between models (for example
+gemini-decision-2 uses the full 0-1 range where gemini-decision-1 stayed within
+0.01-0.99), so votes from one model don't say much about thresholds for another.
+Runs recorded before the model was logged show as "model unknown".
 """
 
 from __future__ import annotations
@@ -22,10 +27,15 @@ from typing import Any
 from .store import read_jsonl
 
 
-def load(data_dir: Path, since: float | None = None) -> list[dict[str, Any]]:
+UNKNOWN_MODEL = "model unknown"
+
+
+def load(data_dir: Path, since: float | None = None, model: str | None = None) -> list[dict[str, Any]]:
     events = [e for e in read_jsonl(data_dir / "events.jsonl") if e.get("id")]
     if since is not None:
         events = [e for e in events if (e.get("ts") or 0) >= since]
+    if model is not None:
+        events = [e for e in events if (e.get("model") or UNKNOWN_MODEL) == model]
     votes: dict[str, str] = {}
     for fb in read_jsonl(data_dir / "feedback.jsonl"):  # last vote wins
         if fb.get("id") and fb.get("vote") in {"up", "down"}:
@@ -38,7 +48,7 @@ def load(data_dir: Path, since: float | None = None) -> list[dict[str, Any]]:
 def summarise(events: list[dict[str, Any]]) -> dict[str, Any]:
     groups: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for e in events:
-        groups[f"{e.get('camera')}/{e.get('set')}"].append(e)
+        groups[f"{e.get('camera')}/{e.get('set')} [{e.get('model') or UNKNOWN_MODEL}]"].append(e)
     out: dict[str, Any] = {}
     for key, evs in sorted(groups.items()):
         g: dict[str, Any] = {
@@ -113,10 +123,12 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("data_dir", nargs="?", default=os.environ.get("DATA_DIR", "/data"))
     ap.add_argument("--since", help="only runs on/after this date (YYYY-MM-DD)")
+    ap.add_argument("--model", help='only runs from this model, e.g. gemini-decision-2 '
+                    f'("{UNKNOWN_MODEL}" for runs recorded before models were logged)')
     ap.add_argument("--json", action="store_true", help="print JSON instead of text")
     args = ap.parse_args(argv)
     since = datetime.strptime(args.since, "%Y-%m-%d").timestamp() if args.since else None
-    events = load(Path(args.data_dir), since)
+    events = load(Path(args.data_dir), since, args.model)
     summary = summarise(events)
     if args.json:
         json.dump(summary, sys.stdout, indent=1, ensure_ascii=False)
